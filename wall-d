@@ -92,7 +92,9 @@ if [ -n "$WAYLAND_DISPLAY" ]; then
     if [ "$randomly" = "True" ]; then
         wall=$(find -L "$DIR" -type f | grep -iE '\.(jpe?g|png)$' | shuf -n 1)
     else
-        wall=$(imv -c 'bind <Return> exec echo "$imv_current_file"; quit' "$DIR")
+        # By default, n does nothing in imv, and p prints the file name.
+        wall=$(imv -c 'bind n next' -c 'bind p prev' \
+            -c 'bind <Return> exec echo "$imv_current_file"; quit' "$DIR")
     fi
     [ -z "$wall" ] && exit 0
     mode=$(printf 'fill\nfit\nstretch\ncenter\ntile\n' | dmenu -l 5 -p "Options") || exit 0
