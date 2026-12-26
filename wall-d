@@ -10,6 +10,7 @@
 
 DIR="$HOME/.config/.wallpaper" # Path to wallpapers directory
 
+if [ -z "$WAYLAND_DISPLAY" ]; then # the tools below need X11
 [ -f $defaultwallpaper ] && echo "defaultwallpaper.sh exists" || echo xwallpaper >> ~/.local/bin/defaultwallpaper.sh && chmod +x ~/.local/bin/defaultwallpaper.sh
 
 Monitor1=$(xrandr --listactivemonitors | grep "+" | awk '{print $4}' | awk NR==1) # Select the first monitor for dual mode
@@ -26,6 +27,7 @@ y=$(xrandr | grep "*" | sed 's/x/ /g' | awk -F " " '{print $2}' | sed 's/\ //g')
 xl=$(echo "($x-500)/2" )
 yl=$(echo "($y-500)/2" )
 location=$(echo 500x500+$xl+$yl)
+fi
 # will be set to true when using -p flag to activate pywal
 WithPywall="False"
 # will be set to true when using -n flag to activate random photo selection
@@ -82,6 +84,22 @@ while getopts :d:rhpbnlfR option; do
 done
 
 [ -z "$DIR" ] && usage && exit 0 # if no directory is set, print help message and exit
+
+# Wayland: sxiv, feh and xrandr are X11 programs. imv shows the pictures (n and
+# p, or the arrow keys, change the picture; Enter picks it) and swaybg draws the
+# wallpaper on every monitor.
+if [ -n "$WAYLAND_DISPLAY" ]; then
+    if [ "$randomly" = "True" ]; then
+        wall=$(find -L "$DIR" -type f | grep -iE '\.(jpe?g|png)$' | shuf -n 1)
+    else
+        wall=$(imv -c 'bind <Return> exec echo "$imv_current_file"; quit' "$DIR")
+    fi
+    [ -z "$wall" ] && exit 0
+    mode=$(printf 'fill\nfit\nstretch\ncenter\ntile\n' | dmenu -l 5 -p "Options") || exit 0
+    [ "$WithPywall" = "True" ] && wal -i "$wall" -n
+    pkill -x '\.?swaybg(-wrapped)?' # .swaybg-wrapped on NixOS
+    exec swaybg -m "$mode" -i "$wall"
+fi
 
 
 Single(){

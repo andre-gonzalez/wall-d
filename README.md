@@ -13,6 +13,7 @@ Features:
 - sxiv window centers in the screen when in floating mode, and respects _.forgorund _.background and \*.font settings from .Xresources.
 - pywal support
 - betterlockscreen support
+- Wayland support: `imv` shows the pictures (`Enter` picks one) and `swaybg` draws the same wallpaper on every monitor. The modes dual and triple, rofi and betterlockscreen are for X11 only.
 
 Installation:
 
