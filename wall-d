@@ -85,16 +85,67 @@ done
 
 [ -z "$DIR" ] && usage && exit 0 # if no directory is set, print help message and exit
 
-# Wayland: sxiv, feh and xrandr are X11 programs. imv shows the pictures (n and
-# p, or the arrow keys, change the picture; Enter picks it) and swaybg draws the
-# wallpaper on every monitor.
+# Wayland: sxiv, feh and xrandr are X11 programs. swayimg shows all pictures as
+# thumbnails, and swaybg draws the wallpaper on every monitor. The keys:
+#   h j k l, g, G   move
+#   Enter           pick the picture
+#   m, then q       mark it and pick it, as in sxiv
+#   Space           show the picture large, or go back to the thumbnails
+#   Escape          cancel
+grid=$(cat <<'LUA'
+local gallery, viewer = swayimg.gallery, swayimg.viewer
+swayimg.imagelist.recursive = true
+gallery.pstore = true -- keep the thumbnails in ~/.cache, for a fast start
+gallery.cache = 1000
+
+-- The largest thumbnails with which all pictures fit in the window
+local function fit()
+  local window, gap = swayimg.get_window_size(), 5
+  gallery.padding_size = gap
+  for size = 400, 60, -2 do
+    local columns = math.floor((window.width - gap) / (size + gap))
+    local rows = math.floor((window.height - gap) / (size + gap))
+    if columns * rows >= swayimg.imagelist.size or size == 60 then
+      gallery.thumb_size = size
+      return
+    end
+  end
+end
+swayimg.on_initialized(fit)
+swayimg.on_window_resize(fit)
+
+for key, direction in pairs({ h = "left", j = "down", k = "up", l = "right", g = "first", ["Shift+g"] = "last" }) do
+  gallery.on_key(key, function() gallery.select(direction) end)
+end
+for key, direction in pairs({ h = "prev", l = "next", k = "prev", j = "next", g = "first", ["Shift+g"] = "last" }) do
+  viewer.on_key(key, function() viewer.open(direction) end)
+end
+for mode, other in pairs({ gallery = "viewer", viewer = "gallery" }) do
+  local view = swayimg[mode]
+  view.on_key("space", function() swayimg.mode = other end)
+  view.on_key("m", function() view.mark_image() end)
+  view.on_key("Return", function()
+    print(view.get_image().path)
+    swayimg.exit()
+  end)
+  view.on_key("q", function()
+    local marked
+    for _, image in ipairs(swayimg.imagelist.get()) do
+      if image.mark then marked = image.path end
+    end
+    if marked then print(marked) end
+    swayimg.exit()
+  end)
+end
+LUA
+)
 if [ -n "$WAYLAND_DISPLAY" ]; then
     if [ "$randomly" = "True" ]; then
         wall=$(find -L "$DIR" -type f | grep -iE '\.(jpe?g|png)$' | shuf -n 1)
     else
-        # By default, n does nothing in imv, and p prints the file name.
-        wall=$(imv -c 'bind n next' -c 'bind p prev' \
-            -c 'bind <Return> exec echo "$imv_current_file"; quit' "$DIR")
+        # setsid: dwl gives access (menu, screen, ...) by session, and an image
+        # viewer needs none of it.
+        wall=$(setsid -w swayimg --gallery --execute="$grid" "$DIR")
     fi
     [ -z "$wall" ] && exit 0
     mode=$(printf 'fill\nfit\nstretch\ncenter\ntile\n' | dmenu -l 5 -p "Options") || exit 0
